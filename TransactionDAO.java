@@ -13,10 +13,10 @@ import java.util.Map;
 
 public class TransactionDAO {
 
-    public boolean saveTransaction(Transaction transaction) {
+    public int saveTransaction(Transaction transaction) {
         String query = "INSERT INTO TRANSACTIONS (USERNAME, AMOUNT, CATEGORY, DESCRIPTION, TRANSACTION_TYPE, TRANSACTION_DATE) VALUES (?, ?, ?, ?, ?, ?)";
         try (Connection conn = DatabaseConfig.getConnection();
-             PreparedStatement pstmt = conn.prepareStatement(query)) {
+             PreparedStatement pstmt = conn.prepareStatement(query, new String[]{"TRANSACTION_ID"})) {
             
             pstmt.setString(1, transaction.getUsername());
             pstmt.setDouble(2, transaction.getAmount());
@@ -25,11 +25,38 @@ public class TransactionDAO {
             pstmt.setString(5, transaction.getTransactionType());
             pstmt.setDate(6, Date.valueOf(transaction.getTransactionDate()));
             
-            return pstmt.executeUpdate() > 0;
+            int affectedRows = pstmt.executeUpdate();
+            if (affectedRows > 0) {
+                int generatedId = 0;
+                try (ResultSet generatedKeys = pstmt.getGeneratedKeys()) {
+                    if (generatedKeys.next()) {
+                        generatedId = generatedKeys.getInt(1);
+                    }
+                }
+
+                // Also save to separate table
+                String secondaryQuery;
+                if ("INCOME".equalsIgnoreCase(transaction.getTransactionType())) {
+                    secondaryQuery = "INSERT INTO INCOME (USERNAME, AMOUNT, CATEGORY, INCOME_DATE) VALUES (?, ?, ?, ?)";
+                } else {
+                    secondaryQuery = "INSERT INTO EXPENSE (USERNAME, AMOUNT, CATEGORY, EXPENSE_DATE) VALUES (?, ?, ?, ?)";
+                }
+
+                try (PreparedStatement secPstmt = conn.prepareStatement(secondaryQuery)) {
+                    secPstmt.setString(1, transaction.getUsername());
+                    secPstmt.setDouble(2, transaction.getAmount());
+                    secPstmt.setString(3, transaction.getCategory());
+                    secPstmt.setDate(4, Date.valueOf(transaction.getTransactionDate()));
+                    secPstmt.executeUpdate();
+                }
+
+                return generatedId;
+            }
+            return 0;
         } catch (SQLException e) {
             System.err.println("Save transaction error: " + e.getMessage());
             e.printStackTrace();
-            return false;
+            return -1;
         }
     }
 

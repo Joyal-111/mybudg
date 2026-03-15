@@ -10,10 +10,7 @@ import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
-import javafx.scene.chart.BarChart;
-import javafx.scene.chart.LineChart;
 import javafx.scene.chart.PieChart;
-import javafx.scene.chart.XYChart;
 import javafx.scene.layout.HBox;
 import javafx.stage.Stage;
 import javafx.util.Duration;
@@ -23,12 +20,8 @@ public class AnalysisController {
     @FXML private HBox titleBar;
     @FXML private PieChart expenseChart;
     @FXML private PieChart incomeChart;
-    @FXML private BarChart<String, Number> monthlyBarChart;
-    @FXML private LineChart<String, Number> trendLineChart;
     @FXML private javafx.scene.layout.VBox card1;
     @FXML private javafx.scene.layout.VBox card2;
-    @FXML private javafx.scene.layout.VBox card3;
-    @FXML private javafx.scene.layout.VBox card4;
 
     private TransactionDAO transactionDAO = new TransactionDAO();
     private double xOffset = 0;
@@ -61,8 +54,6 @@ public class AnalysisController {
         // Minimalistic Animations
         applyFadeIn(card1, 200);
         applyFadeIn(card2, 400);
-        applyFadeIn(card3, 600);
-        applyFadeIn(card4, 800);
 
         // Delay slightly for cool entrance effect
         PauseTransition delay = new PauseTransition(Duration.millis(500));
@@ -84,14 +75,10 @@ public class AnalysisController {
         // Clear previous data for animation
         expenseChart.getData().clear();
         incomeChart.getData().clear();
-        monthlyBarChart.getData().clear();
-        trendLineChart.getData().clear();
 
         // Ensure animations are on
         expenseChart.setAnimated(true);
         incomeChart.setAnimated(true);
-        monthlyBarChart.setAnimated(true);
-        trendLineChart.setAnimated(true);
 
         String username = UserSession.getInstance().getUsername();
 
@@ -111,37 +98,6 @@ public class AnalysisController {
         });
         incomeChart.setData(incomeData);
 
-        // 3. Load Monthly Bar Chart (Income vs Expense)
-        Map<String, Double> monthlyIncome = transactionDAO.getMonthlyTrends(username, "INCOME");
-        Map<String, Double> monthlyExpense = transactionDAO.getMonthlyTrends(username, "EXPENSE");
-
-        XYChart.Series<String, Number> incomeSeries = new XYChart.Series<>();
-        incomeSeries.setName("Income");
-        monthlyIncome.forEach((month, total) -> incomeSeries.getData().add(new XYChart.Data<>(month, total)));
-
-        XYChart.Series<String, Number> expenseSeries = new XYChart.Series<>();
-        expenseSeries.setName("Expense");
-        monthlyExpense.forEach((month, total) -> expenseSeries.getData().add(new XYChart.Data<>(month, total)));
-
-        monthlyBarChart.getData().clear();
-        monthlyBarChart.getData().addAll(incomeSeries, expenseSeries);
-
-        // 4. Load Trend Line Chart (Savings Trends)
-        XYChart.Series<String, Number> savingsSeries = new XYChart.Series<>();
-        savingsSeries.setName("Savings");
-        
-        // Merge keys from both to calculate savings
-        java.util.Set<String> allMonths = new java.util.TreeSet<>(monthlyIncome.keySet());
-        allMonths.addAll(monthlyExpense.keySet());
-        
-        for (String month : allMonths) {
-            double income = monthlyIncome.getOrDefault(month, 0.0);
-            double expense = monthlyExpense.getOrDefault(month, 0.0);
-            savingsSeries.getData().add(new XYChart.Data<>(month, income - expense));
-        }
-
-        trendLineChart.getData().clear();
-        trendLineChart.getData().add(savingsSeries);
     }
 
     private void navigateTo(String fxmlFile) {

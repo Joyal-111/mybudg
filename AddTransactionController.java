@@ -1,6 +1,7 @@
 package com.mybudg;
 
 import java.time.LocalDate;
+import java.util.List;
 
 import javafx.collections.FXCollections;
 import javafx.event.ActionEvent;
@@ -24,13 +25,12 @@ public class AddTransactionController {
     @FXML private TextArea descriptionArea;
 
     private TransactionDAO transactionDAO = new TransactionDAO();
+    private CategoryDAO categoryDAO = new CategoryDAO();
     private MainController mainController;
-
-    private final String[] incomeCategories = {"Salary", "Business", "Freelancing", "Interest", "Other"};
-    private final String[] expenseCategories = {"Food", "Rent", "Travel", "Shopping", "Electricity", "Entertainment", "Other"};
 
     @FXML
     public void initialize() {
+        DateUtils.setupDatePicker(datePicker); // Configure custom format
         datePicker.setValue(LocalDate.now());
         updateCategories();
 
@@ -50,10 +50,11 @@ public class AddTransactionController {
     }
 
     private void updateCategories() {
-        if (incomeRadio.isSelected()) {
-            categoryCombo.setItems(FXCollections.observableArrayList(incomeCategories));
-        } else {
-            categoryCombo.setItems(FXCollections.observableArrayList(expenseCategories));
+        String type = incomeRadio.isSelected() ? "INCOME" : "EXPENSE";
+        List<String> categories = categoryDAO.getCategoriesByType(type);
+        categoryCombo.setItems(FXCollections.observableArrayList(categories));
+        if (!categories.isEmpty()) {
+            categoryCombo.getSelectionModel().selectFirst();
         }
     }
 
@@ -61,6 +62,18 @@ public class AddTransactionController {
     private void handleSave(ActionEvent event) {
         String amountText = amountField.getText();
         String category = categoryCombo.getValue();
+        
+        // Ensure manual text input in DatePicker is committed to the value property
+        if (datePicker.getEditor().getText() != null && !datePicker.getEditor().getText().isEmpty()) {
+            try {
+                LocalDate parsedDate = DateUtils.parse(datePicker.getEditor().getText());
+                if (parsedDate != null) {
+                    datePicker.setValue(parsedDate);
+                }
+            } catch (Exception e) {
+                // If parsing fails, fall back to existing value or let validation handle it
+            }
+        }
         LocalDate date = datePicker.getValue();
 
         if (amountText.isEmpty() || category == null || date == null) {
@@ -72,6 +85,26 @@ public class AddTransactionController {
         String type = incomeRadio.isSelected() ? "INCOME" : "EXPENSE";
         String description = descriptionArea.getText();
 
+        // Budget Check for Expenses
+        if ("EXPENSE".equals(type)) {
+            BudgetDAO budgetDAO = new BudgetDAO();
+            String username = UserSession.getInstance().getUsername();
+            double budgetLimit = budgetDAO.getBudgetAmount(username, category);
+            
+            if (budgetLimit > 0) {
+                String currentMonth = date.format(java.time.format.DateTimeFormatter.ofPattern("YYYY-MM"));
+                double currentSpent = budgetDAO.getCurrentSpending(username, category, currentMonth);
+                
+                if (currentSpent + amount > budgetLimit) {
+                    showAlert(Alert.AlertType.WARNING, "Budget Warning", 
+                        "Adding this expense will exceed your budget for " + category + "!\n" +
+                        "Budget: " + budgetLimit + "\n" +
+                        "Spent so far: " + currentSpent + "\n" +
+                        "Total after this: " + (currentSpent + amount));
+                }
+            }
+        }
+
         Transaction transaction = new Transaction(
             UserSession.getInstance().getUsername(),
             amount,
@@ -81,7 +114,9 @@ public class AddTransactionController {
             date
         );
 
-        if (transactionDAO.saveTransaction(transaction)) {
+        int savedId = transactionDAO.saveTransaction(transaction);
+        if (savedId > 0) {
+            TransactionsController.setLastAddedId(savedId);
             if (mainController != null) {
                 mainController.refreshDashboard();
             }

@@ -90,6 +90,18 @@ public class MainController implements Initializable {
 
         // Initialize Recent Table Columns
         recentDateColumn.setCellValueFactory(new PropertyValueFactory<>("transactionDate"));
+        recentDateColumn.setCellFactory(column -> new TableCell<Transaction, LocalDate>() {
+            @Override
+            protected void updateItem(LocalDate item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty || item == null) {
+                    setText(null);
+                } else {
+                    setText(DateUtils.format(item));
+                }
+            }
+        });
+        
         recentCategoryColumn.setCellValueFactory(new PropertyValueFactory<>("category"));
         recentAmountColumn.setCellValueFactory(new PropertyValueFactory<>("amount"));
         recentTypeColumn.setCellValueFactory(new PropertyValueFactory<>("transactionType"));
@@ -225,7 +237,7 @@ public class MainController implements Initializable {
     }
 
     private void updateDateTime() {
-        DateTimeFormatter dtf = DateTimeFormatter.ofPattern("EEEE, MMMM dd, yyyy | hh:mm a");
+        DateTimeFormatter dtf = DateTimeFormatter.ofPattern("EEEE, dd/MM/yyyy | hh:mm a");
         dateTimeLabel.setText(LocalDateTime.now().format(dtf));
     }
 
@@ -326,6 +338,31 @@ public class MainController implements Initializable {
     @FXML
     private void handleViewReports() {
         navigateTo("analysis.fxml");
+    }
+
+    @FXML
+    private void handleManageCategories() {
+        try {
+            FXMLLoader loader = new FXMLLoader(getClass().getResource("category-management.fxml"));
+            Parent root = loader.load();
+            
+            Stage stage = new Stage();
+            stage.initStyle(StageStyle.UNDECORATED);
+            stage.setScene(new Scene(root));
+            
+            root.setOnMousePressed(e -> {
+                xOffset = e.getSceneX();
+                yOffset = e.getSceneY();
+            });
+            root.setOnMouseDragged(e -> {
+                stage.setX(e.getScreenX() - xOffset);
+                stage.setY(e.getScreenY() - yOffset);
+            });
+
+            stage.show();
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
     }
 
     @FXML

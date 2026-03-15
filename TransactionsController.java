@@ -40,6 +40,7 @@ public class TransactionsController implements Initializable {
     private double lastHeight = 650;
     private double lastX = 0;
     private double lastY = 0;
+    private static int lastAddedId = -1;
 
     @Override
     public void initialize(URL location, ResourceBundle resources) {
@@ -64,6 +65,7 @@ public class TransactionsController implements Initializable {
         sortFilter.setItems(FXCollections.observableArrayList("Date (Newest)", "Date (Oldest)", "Amount (High-Low)", "Amount (Low-High)", "Income First", "Expense First"));
         sortFilter.getSelectionModel().selectFirst();
 
+        DateUtils.setupDatePicker(dateFilter);
         setupListView();
         loadTransactions();
 
@@ -89,7 +91,7 @@ public class TransactionsController implements Initializable {
                                         (t.getCategory() != null && t.getCategory().toLowerCase().contains(searchText)) || 
                                         (t.getDescription() != null && t.getDescription().toLowerCase().contains(searchText)) ||
                                         (t.getTransactionType() != null && t.getTransactionType().toLowerCase().contains(searchText)) ||
-                                        (t.getTransactionDate() != null && t.getTransactionDate().toString().contains(searchText)) ||
+                                        (t.getTransactionDate() != null && DateUtils.format(t.getTransactionDate()).contains(searchText)) ||
                                         (String.valueOf(t.getAmount()).contains(searchText));
                 
                 boolean matchesDate = filterDate == null || t.getTransactionDate().equals(filterDate);
@@ -137,12 +139,15 @@ public class TransactionsController implements Initializable {
                 } else {
                     HBox card = new HBox(10);
                     card.getStyleClass().add("transaction-card-row");
+                    if (item.getTransactionId() == lastAddedId) {
+                        card.getStyleClass().add("highlight-card");
+                    }
                     card.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
 
                     javafx.scene.control.CheckBox checkBox = new javafx.scene.control.CheckBox();
                     checkBox.setMinWidth(50);
 
-                    javafx.scene.control.Label dateLbl = new javafx.scene.control.Label(item.getTransactionDate().toString());
+                    javafx.scene.control.Label dateLbl = new javafx.scene.control.Label(DateUtils.format(item.getTransactionDate()));
                     dateLbl.setMinWidth(120);
 
                     javafx.scene.control.Label typeLbl = new javafx.scene.control.Label(item.getTransactionType().toUpperCase());
@@ -192,6 +197,19 @@ public class TransactionsController implements Initializable {
 
     private void loadTransactions() {
         applyFilters();
+    }
+
+    @FXML
+    private void handleRefresh() {
+        searchField.clear();
+        dateFilter.setValue(null);
+        typeFilter.setValue("All");
+        sortFilter.setValue("Date (Newest)");
+        loadTransactions();
+    }
+    
+    public static void setLastAddedId(int id) {
+        lastAddedId = id;
     }
 
     @FXML

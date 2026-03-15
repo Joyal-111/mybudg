@@ -20,6 +20,9 @@ import javafx.util.Duration;
 public class SplashController {
 
     @FXML
+    private javafx.scene.layout.HBox titleBar;
+
+    @FXML
     private VBox logoContainer;
 
     @FXML
@@ -34,7 +37,19 @@ public class SplashController {
     public void initialize() {
         startAnimations();
         
-        // Handle dragging via logo container since title bar is removed
+        // Handle dragging via title bar
+        titleBar.setOnMousePressed(event -> {
+            xOffset = event.getSceneX();
+            yOffset = event.getSceneY();
+        });
+
+        titleBar.setOnMouseDragged(event -> {
+            Stage stage = (Stage) titleBar.getScene().getWindow();
+            stage.setX(event.getScreenX() - xOffset);
+            stage.setY(event.getScreenY() - yOffset);
+        });
+
+        // Also keep logo dragging for better UX
         logoContainer.setOnMousePressed(event -> {
             xOffset = event.getSceneX();
             yOffset = event.getSceneY();

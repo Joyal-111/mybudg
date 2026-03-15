@@ -23,8 +23,24 @@ public class SignupController {
     private double xOffset = 0;
     private double yOffset = 0;
 
+    @FXML private javafx.scene.layout.HBox titleBar;
+
     public void initialize() {
-        // Draggable logic can be added here if needed
+        // Dragging logic
+        if (titleBar != null) {
+            titleBar.setOnMousePressed(event -> {
+                xOffset = event.getSceneX();
+                yOffset = event.getSceneY();
+            });
+
+            titleBar.setOnMouseDragged(event -> {
+                Stage stage = (Stage) titleBar.getScene().getWindow();
+                if (stage != null && !stage.isMaximized()) {
+                    stage.setX(event.getScreenX() - xOffset);
+                    stage.setY(event.getScreenY() - yOffset);
+                }
+            });
+        }
     }
 
     @FXML
@@ -49,20 +65,35 @@ public class SignupController {
             return;
         }
 
-        int userId = userDAO.register(username, password, email);
-        if (userId > 0) {
-            UserSession.initialize(userId, username);
-            showAlert(Alert.AlertType.INFORMATION, "Registration Successful", "User registered successfully! Redirecting to dashboard...");
-            try {
-                switchToMain();
-            } catch (IOException e) {
-                e.printStackTrace();
+        javafx.concurrent.Task<Integer> signupTask = new javafx.concurrent.Task<>() {
+            @Override
+            protected Integer call() throws Exception {
+                return userDAO.register(username, password, email);
             }
-        } else if (userId == -1) {
-            showAlert(Alert.AlertType.ERROR, "Database Error", "Could not connect to Oracle database. Please check your credentials in DatabaseConfig.java.");
-        } else {
-            showAlert(Alert.AlertType.ERROR, "Registration Failed", "Username or Email might already exist.");
-        }
+        };
+
+        signupTask.setOnSucceeded(e -> {
+            int userId = signupTask.getValue();
+            if (userId > 0) {
+                UserSession.initialize(userId, username);
+                showAlert(Alert.AlertType.INFORMATION, "Registration Successful", "User registered successfully!");
+                try {
+                    switchToMain();
+                } catch (IOException ex) {
+                    ex.printStackTrace();
+                }
+            } else if (userId == -1) {
+                showAlert(Alert.AlertType.ERROR, "Database Error", "Connection failed. Please check DatabaseConfig.java.");
+            } else {
+                showAlert(Alert.AlertType.ERROR, "Registration Failed", "Username or Email might already exist.");
+            }
+        });
+
+        signupTask.setOnFailed(e -> {
+            showAlert(Alert.AlertType.ERROR, "Database Error", "Error: " + signupTask.getException().getMessage());
+        });
+
+        new Thread(signupTask).start();
     }
 
     private void switchToMain() throws IOException {
